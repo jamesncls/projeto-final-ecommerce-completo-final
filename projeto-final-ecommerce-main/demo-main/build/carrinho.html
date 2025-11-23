@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Concept - Carrinho</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <div class="top-bar">
+      <h1>Concept <span style="color:#c9a6a6;font-size:0.7em;">cart</span> <span class="carrinho-icon">🛒</span></h1>
+      <div style="margin-left:auto;">
+        <a href="/perfil" class="perfil-icon" title="Perfil do usuário">👤</a>
+        <a href="/logout" class="logout-link" title="Sair" style="margin-left:10px;">🚪</a>
+      </div>
+    </div>
+    <nav>
+      <a href="/produtos">Produtos</a>
+      <a class="ativo" href="/carrinho">Carrinho</a>
+      <a href="/entrega">Entrega</a>
+    </nav>
+  </header>
+  <main class="carrinho-main">
+    <section class="carrinho-lista">
+      <h2>Meu Carrinho</h2>
+      <div id="carrinho-vazio" class="alert alert-info" style="display:none;">
+        Seu carrinho está vazio. <a href="/produtos">Continue comprando</a>
+      </div>
+      <div id="itens-carrinho">
+        <!-- itens serão injetados por JS -->
+      </div>
+    </section>
+    <aside class="carrinho-pagamento" id="painel-pagamento" style="display:none;">
+      <h3>Forma de Pagamento</h3>
+      <div class="pagamento-opcoes">
+        <span class="pagamento-opcao pix">Pix</span>
+        <span class="pagamento-opcao cartao">Cartão<br>Débito/Crédito</span>
+        <span class="pagamento-opcao boleto">Boleto</span>
+      </div>
+     <div class="pagamento-valores">
+        <div>Subtotal <span id="subtotal">R$ 0.00</span></div>
+        <div>Frete fixo <span id="frete">R$ 12.50</span></div>
+        <div><b>Total do Pedido</b> <span id="total">R$ 0.00</span></div>
+      </div>
+      <button class="btn-finalizar">Concluir Compra</button>
+    </aside>
+    <a href="/produtos" class="btn-voltar"><span>&#9664;</span></a>
+  </main>
+</body>
+</script>
+<script>
+  // Carrinho em localStorage: leitura e renderização
+  function getCart(){
+    try { return JSON.parse(localStorage.getItem('cart') || '[]'); } catch(e) { return []; }
+  }
+  function saveCart(cart){ localStorage.setItem('cart', JSON.stringify(cart)); }
+
+  function renderCart(){
+    const serverCartId = localStorage.getItem('serverCartId');
+    let cart = getCart();
+    // if there's a server cart, prefer it
+    if (serverCartId) {
+      try {
+        // synchronous fetch is not available; we'll fetch and then render
+      } catch(e) { /* ignore */ }
+    }
+    const container = document.getElementById('itens-carrinho');
+    const vazio = document.getElementById('carrinho-vazio');
+    const painel = document.getElementById('painel-pagamento');
+    container.innerHTML = '';
+    // If server cart exists, fetch it and render
+    if (serverCartId) {
+      fetch('/api/carts/' + serverCartId)
+        .then(r => { if (!r.ok) throw new Error('Cart not found'); return r.json(); })
+        .then(serverCart => {
+          cart = (serverCart.items || []).map(it => ({ id: it.productId, name: it.productName, price: Number(it.price), image: '/img/camiseta-azul.png', size: it.selectedSize, qty: it.quantity }));
+          renderCartFromArray(cart);
+        })
+        .catch(err => {
+          console.error('Erro ao buscar cart do servidor', err);
+          // fallback para cart local
+          renderCartFromArray(cart);
+        });
+      return;
+    }
+
+    if (!cart || cart.length === 0) {
+      vazio.style.display = 'block';
+      painel.style.display = 'none';
+      return;
+    }
+    // render normally when no server cart
+    renderCartFromArray(cart);
+    vazio.style.display = 'none';
+    painel.style.display = 'block';
+
+  }
+
+  function renderCartFromArray(cart) {
+    const container = document.getElementById('itens-carrinho');
+    const vazio = document.getElementById('carrinho-vazio');
+    const painel = document.getElementById('painel-pagamento');
+    container.innerHTML = '';
+    if (!cart || cart.length === 0) {
+      vazio.style.display = 'block';
+      painel.style.display = 'none';
+      return;
+    }
+    vazio.style.display = 'none';
+    painel.style.display = 'block';
+
+    let subtotal = 0;
+    cart.forEach((item, idx) => {
+      const div = document.createElement('div');
+      div.className = 'carrinho-item';
+      const total = (item.price || 0) * (item.qty || 1);
+      subtotal += total;
+      div.innerHTML = `
+        <img src="${item.image || '/img/camiseta-azul.png'}" alt="camiseta" class="carrinho-img">
+        <div class="carrinho-desc">
+          <div class="carrinho-nome">${item.name}</div>
+          <div class="carrinho-info">
+            <span>Quantidade<br>
+              <input type="number" class="qtd-input" data-idx="${idx}" value="${item.qty}" min="1" max="99" style="width:60px;">
+            </span>
+            <span>Preço<br>R$ ${Number(item.price).toFixed(2)}</span>
+            <span>Total<br>R$ ${total.toFixed(2)}</span>
+            <button class="btn-remover-carrinho" data-idx="${idx}" style="margin-left:8px;">Remover</button>
+          </div>
+        </div>
+      `;
+      container.appendChild(div);
+    });
+
+    const freight = 12.50;
+    document.getElementById('subtotal').textContent = 'R$ ' + subtotal.toFixed(2);
+    document.getElementById('frete').textContent = 'R$ ' + freight.toFixed(2);
+    document.getElementById('total').textContent = 'R$ ' + (subtotal + freight).toFixed(2);
+
+    // attach events
+    container.querySelectorAll('.qtd-input').forEach(input => {
+      input.addEventListener('change', function(){
+        const i = Number(this.dataset.idx);
+        const val = Math.max(1, Number(this.value) || 1);
+        const cart = getCart();
+        cart[i].qty = val;
+        saveCart(cart);
+        renderCart();
+      });
+    });
+    container.querySelectorAll('.btn-remover-carrinho').forEach(btn => {
+      btn.addEventListener('click', function(){
+        const i = Number(this.dataset.idx);
+        const cart = getCart();
+        cart.splice(i,1);
+        saveCart(cart);
+        renderCart();
+      });
+    });
+
+    // finalizar compra - redireciona apenas para página de sucesso local
+    document.querySelector('.btn-finalizar').addEventListener('click', function(e){
+      e.preventDefault();
+      // Em um fluxo real, aqui chamaríamos o backend para criar pedido. Por ora, limpamos o carrinho.
+      localStorage.removeItem('cart');
+      window.location.href = '/pedido-sucesso';
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', renderCart);
+</script>
+</html>

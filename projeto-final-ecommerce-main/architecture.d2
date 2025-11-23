@@ -1,0 +1,33 @@
+frontend: Frontend (HTML/CSS/JS)
+nginx: Nginx (Proxy)
+gateway: API Gateway (Spring Cloud)
+discovery: Discovery Service (Eureka)
+postgres: PostgreSQL (DB)
+
+auth: Auth Service
+product: Product Service
+cart: Cart Service
+order: Order Service
+
+frontend -> nginx
+nginx -> gateway
+
+gateway -> auth
+gateway -> product
+gateway -> cart
+gateway -> order
+
+discovery -> auth: Registers
+discovery -> product: Registers
+discovery -> cart: Registers
+discovery -> order: Registers
+
+auth -> postgres
+product -> postgres
+cart -> postgres
+order -> postgres
+
+cart -> product
+order -> cart
+
+gateway -> discovery

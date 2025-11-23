@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <title>Concept - Produto</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <div class="top-bar">
+      <h1>Concept</h1>
+      <div style="margin-left:auto; display: flex; align-items: center;">
+        <span th:if="${usuarioLogado}">
+          <a href="/carrinho" class="carrinho-icon" title="Ir para o carrinho" style="margin-right:18px;">🛒</a>
+          <a href="/perfil" class="perfil-icon" title="Perfil do usuário">👤</a>
+        </span>
+        <span th:unless="${usuarioLogado}">
+          <a href="/login" class="btn-login-topo">Login</a>
+          <a href="/cadastro" class="btn-cadastro-topo">Cadastrar</a>
+        </span>
+      </div>
+    </div>
+    <nav>
+      <a class="ativo" th:text="${produto.nome}">Produto</a>
+    </nav>
+  </header>
+  <main>
+    <div class="produtos-box">
+      <div>
+        <img id="produto-imagem" src="/img/camiseta-azul.png" alt="produto" style="width:220px;">
+      </div>
+      <div style="margin-left:50px;">
+        <h2 id="produto-nome">Produto</h2>
+        <div><b>Cor:</b> <span id="produto-cor">-</span></div>
+        <div><b>Preço:</b> R$ <span id="produto-preco">0.00</span></div>
+        <div class="tamanhos" style="margin-top:20px;">
+          <h3 style="font-size:1.1em;">Tamanhos</h3>
+          <div class="botoes-tamanho">
+            <button type="button">P</button>
+            <button type="button">M</button>
+            <button type="button">G</button>
+            <button type="button">GG</button>
+          </div>
+        </div>
+        <div class="rodape">
+          <input type="hidden" id="input-tamanho" value="">
+          <button id="btn-adicionar" class="btn-adicionar" style="margin-top:20px; display:inline-block; text-align:center; text-decoration:none;">
+            🛒 Adicionar ao carrinho
+          </button>
+        </div>
+      </div>
+    </div>
+    <a href="/produtos" class="btn-voltar"><span>&#9664;</span></a>
+  </main>
+</body>
+
+  <script>
+    // Utility: parse product id from URL /produto/{id}
+    function getProductIdFromPath() {
+      const parts = window.location.pathname.split('/').filter(Boolean);
+      // expecting ['produto', '{id}']
+      if (parts.length >= 2 && parts[0] === 'produto') return parts[1];
+      return null;
+    }
+
+    async function loadProduct() {
+      const id = getProductIdFromPath();
+      if (!id) return;
+      try {
+        const res = await fetch('/api/products/' + id);
+        if (!res.ok) {
+          document.getElementById('produto-nome').textContent = 'Produto não encontrado';
+          return;
+        }
+        const p = await res.json();
+        document.getElementById('produto-nome').textContent = p.name;
+        document.getElementById('produto-cor').textContent = (p.colors && p.colors.join(', ')) || '';
+        document.getElementById('produto-preco').textContent = Number(p.price).toFixed(2);
+        const img = document.getElementById('produto-imagem');
+        if (p.image) img.src = p.image; // fallback to placeholder if absent
+        else img.src = '/img/camiseta-azul.png';
+        // setup tamanho buttons (use sizes from API if present)
+        const tamanhos = p.sizes || ['P','M','G','GG'];
+        const botoesContainer = document.querySelector('.botoes-tamanho');
+        botoesContainer.innerHTML = '';
+        tamanhos.forEach(t => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = t;
+          btn.addEventListener('click', function(){
+            document.querySelectorAll('.botoes-tamanho button').forEach(b=>b.classList.remove('selected'));
+            this.classList.add('selected');
+            document.getElementById('input-tamanho').value = this.textContent;
+          });
+          botoesContainer.appendChild(btn);
+        });
+      } catch (err) {
+        console.error('Erro ao carregar produto', err);
+      }
+    }
+
+    function getCart() {
+      try { return JSON.parse(localStorage.getItem('cart') || '[]'); } catch(e){ return []; }
+    }
+
+    function saveCart(cart){ localStorage.setItem('cart', JSON.stringify(cart)); }
+
+    // Integração com cart-service via gateway
+    async function ensureServerCartId() {
+      let serverCartId = localStorage.getItem('serverCartId');
+      if (serverCartId) return serverCartId;
+      // gerar userId anônimo (UUIDv4)
+      const userId = localStorage.getItem('anonUserId') || (crypto && crypto.randomUUID ? crypto.randomUUID() : null);
+      let anon = userId;
+      if (!anon) {
+        // fallback UUID generator
+        anon = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+          const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+          return v.toString(16);
+        });
+      }
+      localStorage.setItem('anonUserId', anon);
+
+      // criar cart no backend
+      const url = '/api/carts?userId=' + encodeURIComponent(anon);
+      try {
+        const res = await fetch(url, { method: 'POST', headers: { 'Accept': 'application/json' } });
+        if (!res.ok) throw new Error('Falha ao criar carrinho');
+        const cart = await res.json();
+        serverCartId = cart.id;
+        localStorage.setItem('serverCartId', serverCartId);
+        return serverCartId;
+      } catch (err) {
+        console.error('Erro criando cart no servidor', err);
+        return null;
+      }
+    }
+
+    async function addToServerCart(productId, name, price, size, color) {
+      const cartId = await ensureServerCartId();
+      if (!cartId) {
+        alert('Não foi possível criar o carrinho no servidor. Operação será feita localmente.');
+        // fallback local
+        const cart = getCart();
+        const existing = cart.find(i => i.id === productId && i.size === size);
+        if (existing) existing.qty = (existing.qty || 1) + 1;
+        else cart.push({ id: productId, name, price, image: document.getElementById('produto-imagem').src, size, qty: 1 });
+        saveCart(cart);
+        window.location.href = '/carrinho';
+        return;
+      }
+
+      const body = {
+        productId: productId,
+        productName: name,
+        selectedSize: size,
+        selectedColor: color || '',
+        quantity: 1,
+        price: price
+      };
+
+      try {
+        const res = await fetch('/api/carts/' + cartId + '/items', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) throw new Error('Falha ao adicionar item ao cart');
+        // sucesso
+        window.location.href = '/carrinho';
+      } catch (err) {
+        console.error('Erro ao adicionar item no servidor', err);
+        alert('Erro adicionando no carrinho do servidor. Verifique logs.');
+      }
+    }
+
+    document.getElementById('btn-adicionar').addEventListener('click', function(){
+      const tamanho = document.getElementById('input-tamanho').value || null;
+      if (!tamanho) {
+        alert('Selecione um tamanho antes de adicionar ao carrinho.');
+        return;
+      }
+      const id = getProductIdFromPath();
+      if (!id) return;
+      const nome = document.getElementById('produto-nome').textContent;
+      const preco = Number(document.getElementById('produto-preco').textContent) || 0;
+      const cor = document.getElementById('produto-cor')?.textContent?.split(',')[0] || '';
+      addToServerCart(id, nome, preco, tamanho, cor);
+    });
+
+    document.addEventListener('DOMContentLoaded', loadProduct);
+  </script>
+  </html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Concept - Produtos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header>
+    <div class="top-bar">
+      <h1>Concept</h1>
+      <div style="margin-left:auto; display: flex; align-items: center;">
+        <span th:if="${usuarioLogado}">
+          <a href="/carrinho" class="carrinho-icon" title="Ir para o carrinho" style="margin-right:18px;">🛒</a>
+          <a href="/perfil" class="perfil-icon" title="Perfil do usuário">👤</a>
+        </span>
+        <span th:unless="${usuarioLogado}">
+          <a href="/login" class="btn-login-topo">Login</a>
+          <a href="/cadastro" class="btn-cadastro-topo">Cadastrar</a>
+        </span>
+      </div>
+    </div>
+    <nav>
+      <a class="ativo" href="/produtos">Produtos</a>
+    </nav>
+  </header>
+  <main>
+    <div class="produtos-box">
+      <section class="produtos">
+        <h2>Produtos</h2>
+        <div class="camisetas-central">
+          <!-- Conteúdo será preenchido dinamicamente via JS buscando /api/products -->
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    // Carrega produtos do gateway e renderiza na página (fallback estático para demo)
+    async function loadProducts(){
+      try{
+        const res = await fetch('/api/products');
+        const data = await res.json();
+        const produtos = data.value || data || [];
+        const container = document.querySelector('.camisetas-central');
+        container.innerHTML = '';
+        produtos.forEach(p => {
+          const item = document.createElement('div');
+          item.className = 'camiseta-item';
+          item.innerHTML = `\
+            <a href="/produto/${p.id}" style="text-decoration:none; color:inherit;">\
+              <img src="/img/camiseta-azul.png" alt="${p.name}">\
+              <div class="camiseta-nome">${p.name}</div>\
+              <div style="text-align:center; color:#555; margin-top:6px;">R$ ${Number(p.price).toFixed(2)}</div>\
+            </a>`;
+          container.appendChild(item);
+        });
+      }catch(err){
+        console.error('Erro ao carregar produtos', err);
+      }
+    }
+    document.addEventListener('DOMContentLoaded', loadProducts);
+  </script>
+</body>
+</html>

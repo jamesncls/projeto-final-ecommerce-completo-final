@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: cart-service
+  jpa:
+    hibernate:
+      ddl-auto: none
+  datasource:
+    url: jdbc:h2:mem:cartdb
+    username: sa
+    password: password
+    driverClassName: org.h2.Driver
+
+eureka:
+  client:
+    serviceUrl:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka}
+
+product-service:
+  url: http://product-service # Service ID for Eureka/Load Balancer
+
+---
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  jpa:
+    hibernate:
+      ddl-auto: update
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/cartdb}
+    username: ${DB_USERNAME:user}
+    password: ${DB_PASSWORD:password}
+    driverClassName: org.postgresql.Driver

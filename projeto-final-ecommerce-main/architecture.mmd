@@ -1,0 +1,39 @@
+graph TD
+    subgraph Frontend
+        FE[Frontend (HTML/CSS/JS)]
+    end
+
+    subgraph Infrastructure
+        Nginx[Nginx (Proxy)]
+        GW[API Gateway (Spring Cloud)]
+        Disc[Discovery Service (Eureka)]
+        DB[PostgreSQL (DB)]
+    end
+
+    subgraph Microservices
+        Auth[Auth Service]
+        Prod[Product Service]
+        Cart[Cart Service]
+        Order[Order Service]
+    end
+
+    FE --> Nginx
+    Nginx --> GW
+    GW --> Disc
+    GW --> Auth
+    GW --> Prod
+    GW --> Cart
+    GW --> Order
+
+    Auth --> DB
+    Prod --> DB
+    Cart --> DB
+    Order --> DB
+
+    Disc -- Registers --> Auth
+    Disc -- Registers --> Prod
+    Disc -- Registers --> Cart
+    Disc -- Registers --> Order
+
+    Cart --> Prod
+    Order --> Cart

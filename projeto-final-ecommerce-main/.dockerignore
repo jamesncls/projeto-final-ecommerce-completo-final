@@ -1,0 +1,13 @@
+target
+**/target
+**/build
+node_modules
+.git
+*.log
+demo-main/build
+**/.DS_Store
+**/.idea
+**/*.iml
+/.mvn
+mvnw
+mvnw.cmd

@@ -1,0 +1,3 @@
+com\example\gateway_service\GatewayServiceApplication.class
+com\example\gateway_service\domain\user\vo\RoleType.class
+com\example\gateway_service\infastructure\config\AuthorizationFilter.class

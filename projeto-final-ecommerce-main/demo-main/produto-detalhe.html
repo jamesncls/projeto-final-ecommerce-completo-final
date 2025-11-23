@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title th:text="'Concept - ' + ${produto.nome}">Concept - Produto</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <div class="top-bar">
+      <h1>Concept</h1>
+      <div style="margin-left:auto; display: flex; align-items: center;">
+        <span th:if="${usuarioLogado}">
+          <a href="/carrinho" class="carrinho-icon" title="Ir para o carrinho" style="margin-right:18px;">🛒</a>
+          <a href="/perfil" class="perfil-icon" title="Perfil do usuário">👤</a>
+        </span>
+        <span th:unless="${usuarioLogado}">
+          <a href="/login" class="btn-login-topo">Login</a>
+          <a href="/cadastro" class="btn-cadastro-topo">Cadastrar</a>
+        </span>
+      </div>
+    </div>
+    <nav>
+      <a class="ativo" th:text="${produto.nome}">Produto</a>
+    </nav>
+  </header>
+  <main>
+    <div class="produtos-box">
+      <div>
+        <img th:src="@{${produto.imagem}}" th:alt="${produto.nome}" style="width:220px;">
+      </div>
+      <div style="margin-left:50px;">
+        <h2 th:text="${produto.nome}"></h2>
+        <div><b>Cor:</b> <span th:text="${produto.cor}"></span></div>
+        <div><b>Preço:</b> R$ <span th:text="${produto.preco}"></span></div>
+        <div class="tamanhos" style="margin-top:20px;">
+          <h3 style="font-size:1.1em;">Tamanhos</h3>
+          <div class="botoes-tamanho">
+            <button type="button">P</button>
+            <button type="button">M</button>
+            <button type="button">G</button>
+            <button type="button">GG</button>
+          </div>
+        </div>
+        <div class="rodape">
+          <form action="/adicionar-carrinho" method="post" id="form-carrinho" th:if="${usuarioLogado}">
+            <input type="hidden" name="nome" th:value="${produto.nome}">
+            <input type="hidden" name="imagem" th:value="${produto.imagem}">
+            <input type="hidden" name="preco" th:value="${produto.preco}">
+            <input type="hidden" name="tamanho" id="input-tamanho" value="">
+            <button type="submit" class="btn-adicionar" style="margin-top:20px; display:inline-block; text-align:center; text-decoration:none;">
+              🛒 Adicionar ao carrinho
+            </button>
+          </form>
+          <span th:unless="${usuarioLogado}">
+            <a href="/login" class="btn-adicionar" style="margin-top:20px; display:inline-block; text-align:center; text-decoration:none;">
+              🛒 Adicionar ao carrinho
+            </a>
+          </span>
+        </div>
+      </div>
+    </div>
+    <a href="/produtos" class="btn-voltar"><span>&#9664;</span></a>
+  </main>
+</body>
+
+<script>
+  // Seleção de tamanho
+  document.querySelectorAll('.botoes-tamanho button').forEach(btn => {
+    btn.addEventListener('click', function() {
+      // Marca/desmarca o botão selecionado
+      if (this.classList.contains('selected')) {
+        this.classList.remove('selected');
+        document.getElementById('input-tamanho').value = '';
+      } else {
+        document.querySelectorAll('.botoes-tamanho button').forEach(b => b.classList.remove('selected'));
+        this.classList.add('selected');
+        document.getElementById('input-tamanho').value = this.textContent;
+      }
+      removerAviso();
+    });
+  });
+
+  // Evento do botão de adicionar ao carrinho (apenas se logado)
+  const btnAdicionar = document.querySelector('#form-carrinho .btn-adicionar');
+  if (btnAdicionar) {
+    btnAdicionar.addEventListener('click', function(event) {
+      var usuarioLogado = /*[[${usuarioLogado}]]*/ true;
+      const tamanhoSelecionado = document.querySelector('.botoes-tamanho button.selected');
+      removerAviso();
+
+      if (!usuarioLogado) {
+        event.preventDefault();
+        window.location.href = "/login";
+        return;
+      }
+
+      if (!tamanhoSelecionado) {
+        event.preventDefault();
+        mostrarAviso('Antes de adicionar o produto ao carrinho, selecione um tamanho para a camiseta');
+        this.classList.remove('selected');
+        this.textContent = '🛒 Adicionar ao carrinho';
+        return;
+      }
+      // O formulário será enviado normalmente se tudo estiver correto
+    });
+  }
+
+  // Cria aviso se não existir
+  function mostrarAviso(msg) {
+    let aviso = document.getElementById('aviso-tamanho');
+    if (!aviso) {
+      aviso = document.createElement('div');
+      aviso.id = 'aviso-tamanho';
+      aviso.style.color = '#a34d4d';
+      aviso.style.marginTop = '12px';
+      aviso.style.fontWeight = 'bold';
+      aviso.style.fontSize = '1em';
+      let rodape = document.querySelector('.rodape');
+      rodape.parentNode.insertBefore(aviso, rodape.nextSibling);
+    }
+    aviso.textContent = msg;
+  }
+
+  function removerAviso() {
+    let aviso = document.getElementById('aviso-tamanho');
+    if (aviso) aviso.remove();
+  }
+</script>
+</html>

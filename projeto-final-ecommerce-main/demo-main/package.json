@@ -1,0 +1,8 @@
+{
+  "name": "demo-frontend",
+  "version": "1.0.0",
+  "description": "Frontend estático para o projeto de e-commerce",
+  "scripts": {
+    "build": "rm -rf build && mkdir build && cp -r *.html css img build/"
+  }
+}
